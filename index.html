@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>파티쉐 타이쿤 🍰</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#0f172a; --ink:#e5e7eb; --muted:#9ca3af;
+    --line:#334155; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --accent:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(1200px 820px at 80% -10%, #1f2a44 0%, var(--bg) 60%);
+    color:var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR","Malgun Gothic", Arial;
+    display:flex; align-items:center; justify-content:center; padding:12px;
+  }
+  .app{ width:min(1100px,100%); display:grid; grid-template-rows:auto 1fr auto; gap:10px }
+  header,.footer{
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    background:linear-gradient(180deg,#0f172a,#0b1220); border:1px solid var(--line); border-radius:14px; padding:10px 12px;
+    box-shadow:0 18px 40px rgba(0,0,0,.35);
+  }
+  h1{margin:0; font-size:clamp(18px,3vw,22px)}
+  .hud{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .pill{padding:6px 10px; border:1px solid var(--line); border-radius:999px; background:rgba(255,255,255,.04); font-size:14px}
+  button,select{
+    appearance:none; border:1px solid var(--line); background:linear-gradient(180deg,#1f2937,#0f172a); color:var(--ink);
+    border-radius:10px; padding:8px 12px; font-weight:800; cursor:pointer; box-shadow:0 10px 24px rgba(0,0,0,.3);
+  }
+  button.primary{ background:linear-gradient(180deg,#22c55e,#16a34a) } button.warn{ background:linear-gradient(180deg,#f59e0b,#d97706) }
+  button:disabled{ filter:grayscale(.6) opacity(.7); cursor:not-allowed }
+  button:active{ transform:translateY(1px) }
+
+  main{
+    display:grid; gap:12px; grid-template-columns: 1.2fr 1fr 1fr;
+  }
+  .panel{
+    background:linear-gradient(180deg,#0f172a,#0b1220); border:1px solid var(--line); border-radius:14px; padding:12px;
+    box-shadow:0 18px 40px rgba(0,0,0,.35);
+  }
+  .title{font-size:14px; color:var(--muted); margin-bottom:8px}
+  /* --- 주방(스테이션) --- */
+  .stations{ display:grid; grid-template-columns:1fr; gap:10px }
+  .station{ border:1px solid var(--line); border-radius:12px; padding:10px; display:grid; gap:8px }
+  .st-h{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+  .st-name{ font-weight:900 }
+  .actions{ display:flex; flex-wrap:wrap; gap:8px }
+  .action{ display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:10px; padding:6px 8px; background:#0b1220 }
+  .action .i{font-size:18px}
+  .queue{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+  .job{
+    border:1px dashed var(--line); border-radius:10px; padding:6px; min-height:54px; display:grid; place-items:center; position:relative;
+  }
+  .job .badge{ position:absolute; top:6px; right:6px; font-size:12px; color:#cbd5e1 }
+  .prog{ width:100%; height:8px; background:#0b1220; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .prog>div{ height:100%; width:0%; background:linear-gradient(90deg,#22c55e,#38bdf8) }
+
+  /* --- 손님(대기열) --- */
+  .queueA{ display:grid; grid-template-columns:1fr; gap:8px; max-height:520px; overflow:auto }
+  .cust{
+    border:1px solid var(--line); border-radius:10px; padding:8px; display:grid; grid-template-columns:auto 1fr auto; gap:8px; align-items:center;
+    background:rgba(255,255,255,.02)
+  }
+  .want{ font-size:18px }
+  .name{ font-weight:900 }
+  .bar{ height:8px; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:#0b1220 }
+  .bar>div{ height:100%; width:100%; background:linear-gradient(90deg,#22c55e,#f59e0b,#ef4444) }
+  .pay{ font-weight:900; color:#facc15 }
+  .serveBtn{ font-size:12px }
+
+  /* --- 인벤토리(완성품 트레이) --- */
+  .tray{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; min-height:120px }
+  .item{
+    border:1px solid var(--line); border-radius:10px; padding:8px; background:#0b1220; display:grid; gap:6px; place-items:center;
+    user-select:none; cursor:grab
+  }
+  .item.sel{ outline:2px solid var(--accent) }
+  .label{ font-size:13px; color:#cbd5e1; text-align:center }
+  .hint{ font-size:12px; color:var(--muted); text-align:center }
+
+  /* 오버레이 */
+  .overlay{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.4); backdrop-filter:blur(2px) }
+  .overlay.show{ display:flex }
+  .modal{ background:rgba(10,15,26,.95); border:1px solid var(--line); border-radius:14px; padding:16px; width:min(420px,92%); }
+  .modal h2{ margin:.2em 0 .4em }
+  .row{ display:flex; justify-content:space-between; margin:4px 0; font-size:14px }
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="파티쉐 타이쿤">
+  <header>
+    <h1>파티쉐 타이쿤 🍰</h1>
+    <div class="hud">
+      <span class="pill">⏱ 남은 시간: <b id="time">180s</b></span>
+      <span class="pill">💰 매출: <b id="money">₩0</b></span>
+      <span class="pill">⭐ 평판: <b id="rep">0</b></span>
+      <button id="btnStart" class="primary">게임 시작</button>
+      <button id="btnPause">일시정지</button>
+      <button id="btnReset" class="warn">초기화</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 주방 -->
+    <section class="panel">
+      <div class="title">👨‍🍳 주방</div>
+      <div class="stations">
+        <!-- 에스프레소 바 -->
+        <div class="station" id="st-espresso">
+          <div class="st-h"><div class="st-name">☕ 에스프레소 바</div><div class="muted" style="font-size:12px">동시 2잔</div></div>
+          <div class="actions">
+            <div class="action"><span class="i">☕</span><button data-make="coffee">아메리카노(3s)</button><span class="muted">₩600</span></div>
+            <div class="action"><span class="i">🥛☕</span><button data-make="latte">라떼(4s)</button><span class="muted">₩800</span></div>
+          </div>
+          <div class="queue" data-cap="2"></div>
+        </div>
+        <!-- 오븐 -->
+        <div class="station" id="st-oven">
+          <div class="st-h"><div class="st-name">🔥 오븐</div><div class="muted" style="font-size:12px">동시 2개</div></div>
+          <div class="actions">
+            <div class="action"><span class="i">🥐</span><button data-make="croissant">크루아상(5s)</button><span class="muted">₩1200</span></div>
+            <div class="action"><span class="i">🍩</span><button data-make="donut">도넛(4s)</button><span class="muted">₩900</span></div>
+          </div>
+          <div class="queue" data-cap="2"></div>
+        </div>
+        <!-- 믹서 -->
+        <div class="station" id="st-mixer">
+          <div class="st-h"><div class="st-name">🧁 믹서</div><div class="muted" style="font-size:12px">동시 1개</div></div>
+          <div class="actions">
+            <div class="action"><span class="i">🧁</span><button data-make="cupcake">컵케이크(4s)</button><span class="muted">₩1100</span></div>
+            <div class="action"><span class="i">🍰</span><button data-make="cake">케이크 조각(6s)</button><span class="muted">₩1500</span></div>
+          </div>
+          <div class="queue" data-cap="1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 손님 대기열 -->
+    <section class="panel">
+      <div class="title">🧍 손님 대기열</div>
+      <div class="queueA" id="custList"></div>
+    </section>
+
+    <!-- 완성품 트레이 -->
+    <section class="panel">
+      <div class="title">🧺 트레이 (완성품)</div>
+      <div id="tray" class="tray" aria-label="완성품 트레이"></div>
+      <div class="hint">완성품을 눌러 <b>선택</b> 후, 손님 카드를 눌러 <b>서빙</b>하세요. (또는 아이템을 손님 카드로 드래그)</div>
+    </section>
+  </main>
+
+  <div class="footer">
+    <div class="muted" style="font-size:13px">
+      조작법: <b>제작 버튼</b>으로 조리 시작 → 완료되면 <b>트레이</b>에 쌓임 → 선택 또는 드래그로 <b>손님에게 서빙</b>. <br>
+      팁: 손님 인내심이 절반 이상 남았을 때 서빙하면 <b>팁 +10%</b>!
+    </div>
+    <div class="muted" style="font-size:13px">세션: 3분 · 반응형 UI · 오프라인 동작</div>
+  </div>
+</div>
+
+<!-- 결과 오버레이 -->
+<div id="overlay" class="overlay" aria-hidden="true">
+  <div class="modal">
+    <h2>하루 영업 결과</h2>
+    <div class="row"><span>매출</span><span id="r-money">₩0</span></div>
+    <div class="row"><span>서빙</span><span id="r-served">0명</span></div>
+    <div class="row"><span>이탈</span><span id="r-left">0명</span></div>
+    <div class="row"><span>평판 변화</span><span id="r-rep">0</span></div>
+    <div style="text-align:right; margin-top:10px">
+      <button id="btnClose" class="primary">확인</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ====== 데이터 정의 ======
+  const ITEMS = {
+    coffee:   { emoji:'☕',  name:'아메리카노', time:3, price:600,  station:'espresso' },
+    latte:    { emoji:'🥛☕', name:'라떼',       time:4, price:800,  station:'espresso' },
+    croissant:{ emoji:'🥐',  name:'크루아상',   time:5, price:1200, station:'oven'     },
+    donut:    { emoji:'🍩',  name:'도넛',       time:4, price:900,  station:'oven'     },
+    cupcake:  { emoji:'🧁',  name:'컵케이크',   time:4, price:1100, station:'mixer'    },
+    cake:     { emoji:'🍰',  name:'케이크 조각', time:6, price:1500, station:'mixer'    },
+  };
+  const STATIONS = {
+    espresso: { cap:2, el:qs('#st-espresso .queue') },
+    oven:     { cap:2, el:qs('#st-oven .queue') },
+    mixer:    { cap:1, el:qs('#st-mixer .queue') },
+  };
+  const MENU_KEYS = Object.keys(ITEMS);
+
+  // ====== 상태 ======
+  const state = {
+    running:false, paused:false,
+    time:180, money:0, rep:0,
+    customers:[], served:0, left:0,
+    tray:[],  // {id,key}
+    selected:null, // 선택된 트레이 아이템 id
+    jobs:new Map(), // jobId -> {key, start, end, el}
+    lastTick:0, spawnAcc:0
+  };
+
+  // ====== DOM ======
+  const timeEl=qs('#time'), moneyEl=qs('#money'), repEl=qs('#rep');
+  const custList=qs('#custList'), trayEl=qs('#tray');
+  const overlay=qs('#overlay'), rMoney=qs('#r-money'), rServed=qs('#r-served'), rLeft=qs('#r-left'), rRep=qs('#r-rep');
+
+  // 버튼 바인딩
+  on('#btnStart','click', start);
+  on('#btnPause','click', togglePause);
+  on('#btnReset','click', reset);
+  on('#btnClose','click', ()=> overlay.classList.remove('show'));
+
+  // 제작 버튼들
+  qsa('[data-make]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      if(!state.running || state.paused) return;
+      makeItem(b.dataset.make);
+    });
+  });
+
+  // 드래그-앤-드롭 지원
+  trayEl.addEventListener('dragstart', e=>{
+    const id = e.target.dataset.id;
+    if(!id) return;
+    e.dataTransfer.setData('text/plain', id);
+  });
+
+  // ====== 유틸 ======
+  function qs(s,el=document){ return el.querySelector(s); }
+  function qsa(s,el=document){ return [...el.querySelectorAll(s)]; }
+  function on(sel,ev,fn){ qs(sel).addEventListener(ev,fn); }
+  const rid = ()=> Math.random().toString(36).slice(2,9);
+  const clamp=(v,a,b)=> Math.max(a, Math.min(b,v));
+  const fmtWon=n=> '₩'+n.toLocaleString();
+
+  // ====== 게임 루프 ======
+  function start(){
+    if(state.running) return;
+    // 초기화
+    state.running=true; state.paused=false;
+    state.time=180; state.money=0; state.rep=0; state.customers=[]; state.served=0; state.left=0; state.tray=[]; state.selected=null;
+    state.jobs.clear();
+    // UI 초기화
+    timeEl.textContent=state.time+'s'; moneyEl.textContent=fmtWon(0); repEl.textContent=0;
+    custList.innerHTML=''; trayEl.innerHTML='';
+    Object.values(STATIONS).forEach(s=> s.el.innerHTML='');
+    overlay.classList.remove('show');
+    // 첫 손님 몇 명
+    for(let i=0;i<3;i++) spawnCustomer();
+    state.lastTick=performance.now(); state.spawnAcc=0;
+    requestAnimationFrame(tick);
+  }
+
+  function togglePause(){
+    if(!state.running) return;
+    state.paused = !state.paused;
+    qs('#btnPause').textContent = state.paused ? '재개' : '일시정지';
+  }
+
+  function reset(){
+    state.running=false; state.paused=false;
+    overlay.classList.remove('show');
+    // 깔끔히 비우기
+    custList.innerHTML=''; trayEl.innerHTML='';
+    Object.values(STATIONS).forEach(s=> s.el.innerHTML='');
+    state.jobs.clear();
+    timeEl.textContent='180s'; moneyEl.textContent=fmtWon(0); repEl.textContent=0;
+  }
+
+  function tick(t){
+    if(!state.running){ return; }
+    const dt = Math.min(0.05, (t - state.lastTick)/1000);
+    state.lastTick = t;
+    if(!state.paused){
+      // 시간 감소
+      state.time = Math.max(0, +(state.time - dt).toFixed(1));
+      timeEl.textContent = state.time.toFixed(0)+'s';
+      if(state.time<=0){ return endDay(); }
+
+      // 손님 스폰(평균 4초마다)
+      state.spawnAcc += dt;
+      if(state.spawnAcc >= 4){
+        state.spawnAcc = 0;
+        if(state.customers.length < 6) spawnCustomer();
+      }
+
+      // 손님 인내심 감소
+     for (const c of state.customers) {
+  if (c.served || c.left) continue;
+  c.pat = clamp(c.pat - (dt * 0.5), 0, c.maxPat);  // 인내심 속도를 느리게
+  updateCustBar(c);
+  if (c.pat <= 0) {
+    c.left = true;
+    state.rep = Math.max(0, state.rep - 1);
+    repEl.textContent = state.rep;
+    markLeft(c);
+  }
+}
+
+      // 조리 진행
+      for(const [id, job] of state.jobs){
+        const el = job.el.querySelector('.prog>div');
+        const p = clamp( (performance.now() - job.start) / (job.end - job.start), 0, 1 );
+        el.style.width = (p*100)+'%';
+        if(p>=1){
+          // 완성 → 트레이로
+          completeJob(id, job);
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function endDay(){
+    state.running=false;
+    // 결과 표시
+    rMoney.textContent = fmtWon(state.money);
+    rServed.textContent = state.served+'명';
+    rLeft.textContent = state.left+'명';
+    rRep.textContent = (state.rep>=0?'+':'')+state.rep;
+    overlay.classList.add('show');
+  }
+
+  // ====== 손님 ======
+  function spawnCustomer(){
+    const id = rid();
+    const wantsKey = MENU_KEYS[Math.floor(Math.random()*MENU_KEYS.length)];
+    const it = ITEMS[wantsKey];
+    const maxPat = rand(7,12); // 인내심 (초)
+    const c = { id, wants:wantsKey, emoji:it.emoji, name:randName(), pat:maxPat, maxPat, price:it.price };
+    state.customers.push(c);
+    renderCustomer(c);
+  }
+
+  function renderCustomer(c){
+    const el = document.createElement('div');
+    el.className='cust';
+    el.dataset.id = c.id;
+    el.innerHTML = `
+      <div class="want">${ITEMS[c.wants].emoji}</div>
+      <div>
+        <div class="name">${c.name}</div>
+        <div class="bar"><div></div></div>
+      </div>
+      <div style="display:grid; gap:6px; place-items:end">
+        <div class="pay">${fmtWon(c.price)}</div>
+        <button class="serveBtn">서빙</button>
+      </div>
+    `;
+    // 드롭 타겟 (드래그-앤-드롭 서빙)
+    el.addEventListener('dragover', e=> e.preventDefault());
+    el.addEventListener('drop', e=>{
+      e.preventDefault();
+      const itemId = e.dataTransfer.getData('text/plain');
+      serveById(c.id, itemId);
+    });
+    // 버튼 및 카드 터치 서빙(선택된 아이템 사용)
+    el.querySelector('.serveBtn').addEventListener('click', ()=>{
+      if(state.selected) serveById(c.id, state.selected);
+    });
+    el.addEventListener('click', (ev)=>{
+      // 카드 빈 공간 클릭도 서빙 시도
+      if(ev.target.classList.contains('serveBtn')) return;
+      if(state.selected) serveById(c.id, state.selected);
+    });
+    custList.appendChild(el);
+    c.el = el;
+    updateCustBar(c);
+  }
+
+  function updateCustBar(c){
+    const pct = (c.pat / c.maxPat)*100;
+    const bar = c.el.querySelector('.bar>div');
+    bar.style.width = pct+'%';
+  }
+  function markLeft(c){
+    c.el.style.filter='grayscale(1) opacity(.6)';
+    c.el.querySelector('.serveBtn').disabled = true;
+  }
+
+  function serveById(custId, itemId){
+    const c = state.customers.find(x=>x.id===custId);
+    const idx = state.tray.findIndex(x=> x.id===itemId);
+    if(!c || idx<0) return;
+    const item = state.tray[idx];
+    // 매칭 확인
+    if(item.key !== c.wants){
+      flash(c.el,'흠… 다른 주문이에요', true);
+      shake(c.el);
+      return;
+    }
+    // 계산
+    const tip = (c.pat >= c.maxPat/2) ? Math.round(ITEMS[item.key].price*0.1) : 0;
+    const pay = ITEMS[item.key].price + tip;
+    state.money += pay;
+    moneyEl.textContent = fmtWon(state.money);
+    state.rep += 1; repEl.textContent = state.rep;
+    state.served += 1;
+    c.served = true;
+    c.el.style.filter='grayscale(.2)';
+    c.el.querySelector('.serveBtn').disabled = true;
+    c.el.querySelector('.pay').textContent = fmtWon(pay);
+    flash(c.el, tip?`완벽! 팁 +${fmtWon(tip)}`:'감사합니다!');
+    // 트레이에서 제거
+    removeTrayItem(item.id);
+  }
+
+  // ====== 조리(스테이션) ======
+  function makeItem(key){
+    const meta = ITEMS[key];
+    const station = STATIONS[meta.station];
+    const cap = +station.el.dataset.cap;
+    // 빈 슬롯 찾기
+    const slots = [...station.el.children];
+    if(slots.length >= cap){
+      toast(station.el.closest('.station'), '슬롯이 가득 찼어요!');
+      return;
+    }
+    // 슬롯 DOM
+    const jobEl = document.createElement('div');
+    jobEl.className='job';
+    jobEl.innerHTML = `
+      <div class="badge">${meta.emoji}</div>
+      <div class="prog"><div></div></div>
+      <div class="label" style="font-size:12px">${ITEMS[key].name} · ${meta.time}s</div>
+    `;
+    station.el.appendChild(jobEl);
+    const id = rid();
+    const now = performance.now();
+    state.jobs.set(id, { key, start:now, end:now + meta.time*1000, el:jobEl, station:meta.station });
+  }
+
+  function completeJob(id, job){
+    // 스테이션 슬롯 비우기
+    job.el.remove();
+    state.jobs.delete(id);
+    // 트레이 아이템 추가
+    const itemId = rid();
+    state.tray.push({ id:itemId, key:job.key });
+    const card = document.createElement('div');
+    card.className='item';
+    card.draggable = true;
+    card.dataset.id = itemId;
+    card.innerHTML = `
+      <div style="font-size:28px">${ITEMS[job.key].emoji}</div>
+      <div class="label">${ITEMS[job.key].name}</div>
+    `;
+    // 선택 토글
+    card.addEventListener('click', ()=>{
+      if(state.selected === itemId){ state.selected=null; card.classList.remove('sel'); }
+      else{
+        // 하나만 선택
+        qsa('.item.sel', trayEl).forEach(x=> x.classList.remove('sel'));
+        state.selected = itemId; card.classList.add('sel');
+      }
+    });
+    trayEl.appendChild(card);
+  }
+
+  function removeTrayItem(id){
+    const idx = state.tray.findIndex(x=>x.id===id);
+    if(idx>=0) state.tray.splice(idx,1);
+    const el = trayEl.querySelector(`[data-id="${id}"]`);
+    if(el) el.remove();
+    if(state.selected===id) state.selected=null;
+  }
+
+  // ====== 이펙트/도움 ======
+  function toast(el, msg){
+    const t = document.createElement('div');
+    t.textContent = msg;
+    t.style.position='absolute'; t.style.right='10px'; t.style.bottom='10px';
+    t.style.background='rgba(0,0,0,.65)'; t.style.border='1px solid var(--line)'; t.style.borderRadius='8px';
+    t.style.padding='6px 8px'; t.style.fontSize='12px';
+    el.appendChild(t);
+    setTimeout(()=> t.remove(), 900);
+  }
+  function shake(el){
+    el.animate([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],
+      {duration:220, easing:'ease-in-out'});
+  }
+  function flash(el, text, bad=false){
+    const f = document.createElement('div');
+    f.textContent = text;
+    f.style.position='absolute'; f.style.right='8px'; f.style.top='6px';
+    f.style.fontSize='12px'; f.style.fontWeight='900';
+    f.style.color = bad ? '#ef4444' : '#22c55e';
+    el.style.position='relative';
+    el.appendChild(f);
+    f.animate([{opacity:0, transform:'translateY(0)'},{opacity:1},{opacity:0, transform:'translateY(-8px)'}], {duration:800, easing:'ease-out'});
+    setTimeout(()=> f.remove(), 820);
+  }
+  function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+  function randName(){
+    const a = ['민준','서연','지후','하윤','도윤','서준','지아','하린','유나','가온','현우','지우','예린','서아','유진','다온'];
+    return a[Math.floor(Math.random()*a.length)];
+  }
+
+  // ====== 접근성: 키보드 단축키 ======
+  addEventListener('keydown', (e)=>{
+    if(e.key==='p' || e.key==='P') togglePause();
+    if(e.key==='r' || e.key==='R') reset();
+    if(!state.running || state.paused) return;
+    // 빠른 제작 단축키
+    if(e.key==='1') makeItem('coffee');
+    if(e.key==='2') makeItem('latte');
+    if(e.key==='3') makeItem('croissant');
+    if(e.key==='4') makeItem('donut');
+    if(e.key==='5') makeItem('cupcake');
+    if(e.key==='6') makeItem('cake');
+  });
+
+})();
+</script>
+</body>
+</html>
